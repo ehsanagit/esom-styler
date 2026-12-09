@@ -210,7 +210,7 @@ private fun StylerRoot(vm: MainViewModel = viewModel()) {
     cameraMode?.let { mode ->
         Dialog(
             onDismissRequest = { cameraMode = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             CameraScreen(
                 mode = mode,

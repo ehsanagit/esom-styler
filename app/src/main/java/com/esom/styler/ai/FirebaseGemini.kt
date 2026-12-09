@@ -26,6 +26,7 @@ private fun friendly(e: Exception): AiException {
         when {
             "quota" in msg.lowercase() || "429" in msg -> "ESOM's AI is busy right now (usage limit reached). Try again later or use the free mode."
             "App Check" in msg || "app-check" in msg.lowercase() -> "This copy of the app isn't verified yet (App Check). Ask ESOM support."
+            "permission denied" in msg.lowercase() || "403" in msg -> "ESOM's AI service isn't switched on yet. Use the free mode for now, or try again later."
             else -> "ESOM AI request failed: ${msg.take(200)}"
         },
     )
