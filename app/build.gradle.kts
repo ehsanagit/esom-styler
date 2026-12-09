@@ -13,8 +13,8 @@ android {
         applicationId = "com.esom.styler"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
         buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"${System.getenv("APP_CHECK_DEBUG_TOKEN") ?: ""}\"")
     }
 

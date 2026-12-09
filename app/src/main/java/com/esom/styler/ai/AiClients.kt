@@ -22,7 +22,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
-class AiException(message: String) : Exception(message)
+open class AiException(message: String) : Exception(message)
+
+/** The AI declined this request (safety filter). The app can fall back to the on-phone analysis. */
+class AiBlockedException(message: String) : AiException(message)
 
 /** A model that can look at photos and answer in text (we always ask for JSON). */
 interface VisionClient {
@@ -136,7 +139,9 @@ class GeminiClient(private val apiKey: String, private val model: String) : Visi
         }
         val resp = postJson(geminiUrl(model), mapOf("x-goog-api-key" to apiKey), body)
         return geminiParts(resp).mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }
-            .joinToString("\n").ifBlank { throw AiException(geminiBlockReason(resp) ?: "Gemini returned an empty answer.") }
+            .joinToString("\n").ifBlank {
+                throw geminiBlockReason(resp)?.let { AiBlockedException(it) } ?: AiException("Gemini returned an empty answer.")
+            }
     }
 }
 

@@ -7,6 +7,8 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.ImagePart
+import com.google.firebase.ai.type.PromptBlockedException
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.ResponseModality
 import com.google.firebase.ai.type.content
@@ -21,13 +23,16 @@ private fun requireSignedIn() {
 }
 
 private fun friendly(e: Exception): AiException {
+    if (e is PromptBlockedException || e is ResponseStoppedException) {
+        return AiBlockedException("Gemini declined to analyse this photo (${e::class.simpleName}).")
+    }
     val msg = e.message.orEmpty()
     return AiException(
         when {
             "quota" in msg.lowercase() || "429" in msg -> "ESOM's AI is busy right now (usage limit reached). Try again later or use the free mode."
             "App Check" in msg || "app-check" in msg.lowercase() -> "This copy of the app isn't verified yet (App Check). Ask ESOM support."
             "permission denied" in msg.lowercase() || "403" in msg -> "ESOM's AI service isn't switched on yet. Use the free mode for now, or try again later."
-            else -> "ESOM AI request failed: ${msg.take(200)}"
+            else -> "ESOM AI request failed (${e::class.simpleName}): ${msg.take(200)}"
         },
     )
 }

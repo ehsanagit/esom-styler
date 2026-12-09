@@ -5,7 +5,9 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.esom.styler.ai.AiBlockedException
 import com.esom.styler.ai.AiException
+import com.esom.styler.ai.OnDeviceStylist
 import com.esom.styler.ai.FirebaseImageClient
 import com.esom.styler.ai.GeminiImageClient
 import com.esom.styler.auth.AuthException
@@ -170,7 +172,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Closet ----------
 
     fun scanClosetPhoto(photo: File) = runAi("Finding clothes in your photo…") { ai ->
-        val bitmap = withContext(Dispatchers.Default) { ImageUtils.loadUpright(photo, 1600) }
+        // 1024 px is plenty to recognise clothes and uploads ~3x faster than full size.
+        val bitmap = withContext(Dispatchers.Default) { ImageUtils.loadUpright(photo, 1024) }
         val scanned = ai.scanCloset(bitmap)
         val newItems = withContext(Dispatchers.IO) {
             scanned.map { s ->
@@ -203,8 +206,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Body ----------
 
     fun analyzeBody(photo: File, stylePreference: String) = runAi("Reading your proportions and colouring…") { ai ->
-        val bitmap = withContext(Dispatchers.Default) { ImageUtils.loadUpright(photo, 1600) }
-        val reply = ai.analyzeBody(bitmap, stylePreference)
+        val bitmap = withContext(Dispatchers.Default) { ImageUtils.loadUpright(photo, 1280) }
+        val reply = try {
+            ai.analyzeBody(bitmap, stylePreference)
+        } catch (e: AiBlockedException) {
+            // Cloud AI sometimes refuses to analyse photos of people. Measure on the phone instead.
+            _message.value = "Gemini wouldn't analyse this photo, so I measured it on your phone instead."
+            OnDeviceStylist().analyzeBody(bitmap, stylePreference)
+        } catch (e: SerializationException) {
+            ai.analyzeBody(bitmap, stylePreference) // one retry for a cut-off answer
+        }
         if (reply.error != null && reply.bodyShape.isBlank()) throw AiException(reply.error)
         val saved = withContext(Dispatchers.IO) {
             ImageUtils.saveJpeg(bitmap, repo.imagesDir, "body").also { photo.delete() }
@@ -223,7 +234,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 stylePreference = stylePreference,
             ),
         )
-        _message.value = "Your style profile is ready"
+        if (_message.value == null) _message.value = "Your style profile is ready"
     }
 
     fun saveStylePreference(pref: String) = viewModelScope.launch {

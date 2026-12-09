@@ -36,7 +36,8 @@ class SettingsStore(context: Context) {
         claudeKey = prefs.getString("claude_key", "") ?: "",
         geminiKey = prefs.getString("gemini_key", "") ?: "",
         claudeModel = prefs.getString("claude_model", null) ?: AppSettings.DEFAULT_CLAUDE_MODEL,
-        geminiModel = prefs.getString("gemini_model", null) ?: AppSettings.DEFAULT_GEMINI_MODEL,
+        // Older versions defaulted to the slower flash model; move them to the fast default.
+        geminiModel = prefs.getString("gemini_model", null)?.takeIf { it != "gemini-flash-latest" } ?: AppSettings.DEFAULT_GEMINI_MODEL,
         geminiImageModel = prefs.getString("gemini_image_model", null) ?: AppSettings.DEFAULT_GEMINI_IMAGE_MODEL,
     )
 

@@ -102,7 +102,7 @@ data class AppSettings(
 
     companion object {
         const val DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5"
-        const val DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
+        const val DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest" // fast; switch to gemini-flash-latest for deeper answers
         const val DEFAULT_GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image"
     }
 }
