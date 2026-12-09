@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="esom_ink">#1B1A1F</color>
+    <color name="esom_gold">#C9A45C</color>
+    <style name="Theme.EsomStyler" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/esom_ink</item>
+    </style>
+</resources>
