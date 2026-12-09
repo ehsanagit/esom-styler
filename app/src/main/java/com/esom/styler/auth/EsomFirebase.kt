@@ -12,6 +12,9 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.esom.styler.BuildConfig
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
@@ -44,6 +47,24 @@ object EsomFirebase {
                 .setStorageBucket("$PROJECT_ID.firebasestorage.app")
                 .build(),
         )
+        installAppCheck(context)
+    }
+
+    /**
+     * Test builds pass App Check with a debug token registered in the Firebase console.
+     * The token is injected at build time from the APP_CHECK_DEBUG_TOKEN secret, never stored in the code.
+     * For the Play Store release, switch to Play Integrity.
+     */
+    private fun installAppCheck(context: Context) {
+        val token = BuildConfig.APP_CHECK_DEBUG_TOKEN
+        if (token.isBlank()) return
+        val app = FirebaseApp.getInstance()
+        // The debug provider reads its secret from this store; seed it with the registered token.
+        context.getSharedPreferences("com.google.firebase.appcheck.debug.store." + app.persistenceKey, Context.MODE_PRIVATE)
+            .edit()
+            .putString("com.google.firebase.appcheck.debug.DEBUG_SECRET", token)
+            .commit()
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
     }
 }
 

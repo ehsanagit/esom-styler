@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 3
         versionName = "0.3.0"
+        buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"${System.getenv("APP_CHECK_DEBUG_TOKEN") ?: ""}\"")
     }
 
     signingConfigs {
@@ -45,6 +46,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -86,6 +88,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-ai")
+    implementation("com.google.firebase:firebase-appcheck-debug")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
