@@ -11,12 +11,15 @@ An Android app for phones and tablets that turns your real closet into outfits.
 
 In **Settings**, each user picks the AI that runs the stylist:
 
-| Feature | Claude | Gemini |
-|---|---|---|
-| Closet scan | ✅ | ✅ |
-| Body analysis | ✅ | ✅ |
-| Outfit suggestions | ✅ | ✅ |
-| Virtual try-on | uses Gemini | ✅ |
+| Feature | Free (on phone) | Claude | Gemini |
+|---|---|---|---|
+| Closet scan | ✅ ML Kit object detection + labels + colour reading | ✅ | ✅ |
+| Body analysis | ✅ ML Kit pose detection + skin-tone sampling | ✅ | ✅ |
+| Outfit suggestions | ✅ rule engine (formality, weather, colour harmony) | ✅ | ✅ |
+| Virtual try-on | uses Gemini | uses Gemini | ✅ |
+| Cost / key | free, no key, offline | your API key | your API key (free tier) |
+
+**Free** is the default, so the app works right after install. It is less accurate than Claude or Gemini; you can correct any tag by tapping the item.
 
 Claude can't generate images, so try-on always uses Gemini. To use try-on, add a Gemini key even if you style with Claude.
 

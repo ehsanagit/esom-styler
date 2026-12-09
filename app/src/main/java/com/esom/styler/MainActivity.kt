@@ -99,11 +99,6 @@ private fun StylerRoot(vm: MainViewModel = viewModel()) {
         }
     }
 
-    // If there's no key yet, start people in Settings.
-    LaunchedEffect(Unit) {
-        if (vm.settings.value.claudeKey.isBlank() && vm.settings.value.geminiKey.isBlank()) tab = Tab.SETTINGS
-    }
-
     fun handlePhoto(mode: CaptureMode, file: File) {
         when (mode) {
             CaptureMode.CLOSET -> { tab = Tab.CLOSET; vm.scanClosetPhoto(file) }

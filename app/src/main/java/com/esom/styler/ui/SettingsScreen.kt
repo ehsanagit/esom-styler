@@ -55,6 +55,8 @@ fun SettingsScreen(current: AppSettings, onSave: (AppSettings) -> Unit) {
         Text("Which AI styles you?", style = MaterialTheme.typography.titleMedium)
         Text(
             "Used for scanning clothes, reading your full-body photo and choosing outfits. " +
+                "The free option runs entirely on this phone: no key, no cost, photos never leave the device, " +
+                "but its tags and advice are simpler. Claude and Gemini are smarter and use your own API key. " +
                 "You can switch any time; your closet stays the same.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -75,7 +77,7 @@ fun SettingsScreen(current: AppSettings, onSave: (AppSettings) -> Unit) {
         )
         KeyField(
             "Gemini API key", geminiKey, { geminiKey = it },
-            "Get one free at aistudio.google.com → Get API key. Needed for virtual try-on even if you style with Claude.",
+            "Get one at aistudio.google.com → Get API key (has a free tier). Needed for virtual try-on with any option.",
         )
 
         TextButton(onClick = { showAdvanced = !showAdvanced }) {
@@ -114,7 +116,7 @@ fun SettingsScreen(current: AppSettings, onSave: (AppSettings) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("ESOM Styler 0.1.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        Text("ESOM Styler 0.2.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
     }
 }
 

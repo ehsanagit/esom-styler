@@ -4,6 +4,8 @@ import com.esom.styler.data.AiProvider
 import com.esom.styler.data.AppSettings
 import com.esom.styler.data.BodyProfile
 import com.esom.styler.data.ClosetItem
+import android.graphics.Bitmap
+import com.esom.styler.util.ImageUtils
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 
@@ -48,13 +50,23 @@ data class OutfitIdea(
 @Serializable
 data class OutfitReply(val outfits: List<OutfitIdea> = emptyList(), val missingPieces: List<String> = emptyList())
 
-/** The styling brain. Works the same whichever AI the user picked in Settings. */
-class StyleAi(private val settings: AppSettings) {
+/** What every styling engine can do: cloud (Claude/Gemini) or free on-device. */
+interface Stylist {
+    suspend fun scanCloset(photo: Bitmap): List<ScannedItem>
+    suspend fun analyzeBody(photo: Bitmap, stylePreference: String): BodyReply
+    suspend fun suggestOutfits(items: List<ClosetItem>, profile: BodyProfile?, occasion: String, weather: String): OutfitReply
 
-    private val client: VisionClient = when (settings.provider) {
-        AiProvider.CLAUDE -> ClaudeClient(settings.claudeKey, settings.claudeModel)
-        AiProvider.GEMINI -> GeminiClient(settings.geminiKey, settings.geminiModel)
+    companion object {
+        fun forSettings(settings: AppSettings): Stylist = when (settings.provider) {
+            AiProvider.ON_DEVICE -> OnDeviceStylist()
+            AiProvider.CLAUDE -> StyleAi(ClaudeClient(settings.claudeKey, settings.claudeModel))
+            AiProvider.GEMINI -> StyleAi(GeminiClient(settings.geminiKey, settings.geminiModel))
+        }
     }
+}
+
+/** The cloud styling brain. Works the same whether the user picked Claude or Gemini. */
+class StyleAi(private val client: VisionClient) : Stylist {
 
     private val stylistSystem = """
         You are ESOM Styler, a warm, practical personal stylist inside a closet app.
@@ -64,7 +76,8 @@ class StyleAi(private val settings: AppSettings) {
     """.trimIndent()
 
     /** Finds every garment in a closet photo (one item or a whole rack). */
-    suspend fun scanCloset(photo: ByteArray): List<ScannedItem> {
+    override suspend fun scanCloset(photo: Bitmap): List<ScannedItem> {
+        val jpeg = ImageUtils.toJpeg(photo)
         val prompt = """
             This photo shows clothing from someone's closet: a single item, several items laid out, or a rack/shelf.
             Identify each distinct, clearly visible garment, shoe or accessory (max 12). Skip items you can barely see.
@@ -82,12 +95,13 @@ class StyleAi(private val settings: AppSettings) {
               "description":"one short sentence"}]}
             If there is no clothing, return {"items":[],"error":"short reason"}.
         """.trimIndent()
-        val reply = looseJson.decodeFromString<ScanReply>(extractJsonObject(client.ask(stylistSystem, prompt, listOf(photo))))
+        val reply = looseJson.decodeFromString<ScanReply>(extractJsonObject(client.ask(stylistSystem, prompt, listOf(jpeg))))
         if (reply.items.isEmpty()) throw AiException(reply.error ?: "No clothing found in that photo. Try better light and fill the frame.")
         return reply.items.map { it.copy(formality = it.formality.coerceIn(1, 5), category = normalizeCategory(it.category)) }
     }
 
-    suspend fun analyzeBody(photo: ByteArray, stylePreference: String): BodyReply {
+    override suspend fun analyzeBody(photo: Bitmap, stylePreference: String): BodyReply {
+        val jpeg = ImageUtils.toJpeg(photo)
         val prompt = """
             This is a full-body photo the user took so you can style them with clothes they already own.
             ${if (stylePreference.isNotBlank()) "Their own description of the style they like: \"$stylePreference\"." else ""}
@@ -103,18 +117,18 @@ class StyleAi(private val settings: AppSettings) {
              "styleNotes":"2-3 sentences of practical, kind advice"}
             Note that lighting affects skin tone; state undertone as your best estimate.
         """.trimIndent()
-        val reply = looseJson.decodeFromString<BodyReply>(extractJsonObject(client.ask(stylistSystem, prompt, listOf(photo))))
+        val reply = looseJson.decodeFromString<BodyReply>(extractJsonObject(client.ask(stylistSystem, prompt, listOf(jpeg))))
         reply.error?.let { if (reply.bodyShape.isBlank()) throw AiException(it) }
         return reply
     }
 
-    suspend fun suggestOutfits(
+    override suspend fun suggestOutfits(
         items: List<ClosetItem>,
         profile: BodyProfile?,
         occasion: String,
         weather: String,
-        count: Int = 4,
     ): OutfitReply {
+        val count = 4
         if (items.size < 2) throw AiException("Scan at least a top and a bottom (or a dress) first.")
         val prompt = """
             Build $count different complete outfits using ONLY items from this closet. Refer to items by their [id].

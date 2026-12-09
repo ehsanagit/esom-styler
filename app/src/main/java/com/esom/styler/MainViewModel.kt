@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.esom.styler.ai.AiException
 import com.esom.styler.ai.GeminiImageClient
 import com.esom.styler.ai.StyleAi
+import com.esom.styler.ai.Stylist
 import com.esom.styler.data.AppSettings
 import com.esom.styler.data.BodyProfile
 import com.esom.styler.data.ClosetItem
@@ -77,7 +78,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun runAi(label: String, block: suspend (StyleAi) -> Unit) {
+    private fun runAi(label: String, block: suspend (Stylist) -> Unit) {
         val s = settings.value
         if (s.activeKeyMissing) {
             _message.value = "Add your ${s.provider.label} API key in Settings first."
@@ -87,7 +88,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             _busy.value = label
             try {
-                block(StyleAi(s))
+                block(Stylist.forSettings(s))
             } catch (e: AiException) {
                 _message.value = e.message
             } catch (e: SerializationException) {
@@ -108,7 +109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scanClosetPhoto(photo: File) = runAi("Finding clothes in your photo…") { ai ->
         val bitmap = withContext(Dispatchers.Default) { ImageUtils.loadUpright(photo, 1600) }
-        val scanned = ai.scanCloset(ImageUtils.toJpeg(bitmap))
+        val scanned = ai.scanCloset(bitmap)
         val newItems = withContext(Dispatchers.IO) {
             scanned.map { s ->
                 val crop = ImageUtils.cropNormalized(bitmap, s.box) ?: bitmap
@@ -141,7 +142,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun analyzeBody(photo: File, stylePreference: String) = runAi("Reading your proportions and colouring…") { ai ->
         val bitmap = withContext(Dispatchers.Default) { ImageUtils.loadUpright(photo, 1600) }
-        val reply = ai.analyzeBody(ImageUtils.toJpeg(bitmap), stylePreference)
+        val reply = ai.analyzeBody(bitmap, stylePreference)
+        if (reply.error != null && reply.bodyShape.isBlank()) throw AiException(reply.error)
         val saved = withContext(Dispatchers.IO) {
             ImageUtils.saveJpeg(bitmap, repo.imagesDir, "body").also { photo.delete() }
         }
@@ -195,7 +197,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = profile.value
         when {
             s.geminiKey.isBlank() -> {
-                _message.value = "Try-on uses Gemini's image model. Add a Gemini API key in Settings."
+                _message.value = "Try-on needs Gemini's image model, which can't run free on a phone. Add a Gemini key in Settings (Gemini has a free tier)."
                 return
             }
             p == null -> {

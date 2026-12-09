@@ -31,8 +31,8 @@ class SettingsStore(context: Context) {
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
     private fun load() = AppSettings(
-        provider = runCatching { AiProvider.valueOf(prefs.getString("provider", null) ?: "CLAUDE") }
-            .getOrDefault(AiProvider.CLAUDE),
+        provider = runCatching { AiProvider.valueOf(prefs.getString("provider", null) ?: "ON_DEVICE") }
+            .getOrDefault(AiProvider.ON_DEVICE),
         claudeKey = prefs.getString("claude_key", "") ?: "",
         geminiKey = prefs.getString("gemini_key", "") ?: "",
         claudeModel = prefs.getString("claude_model", null) ?: AppSettings.DEFAULT_CLAUDE_MODEL,

@@ -77,10 +77,14 @@ data class SuggestionResult(
     val missingPieces: List<String> = emptyList(),
 )
 
-enum class AiProvider(val label: String) { CLAUDE("Claude (Anthropic)"), GEMINI("Gemini (Google)") }
+enum class AiProvider(val label: String) {
+    ON_DEVICE("Free — on this phone (no key, works offline)"),
+    CLAUDE("Claude (Anthropic)"),
+    GEMINI("Gemini (Google)"),
+}
 
 data class AppSettings(
-    val provider: AiProvider = AiProvider.CLAUDE,
+    val provider: AiProvider = AiProvider.ON_DEVICE,
     val claudeKey: String = "",
     val geminiKey: String = "",
     val claudeModel: String = DEFAULT_CLAUDE_MODEL,
@@ -89,6 +93,7 @@ data class AppSettings(
 ) {
     val activeKeyMissing: Boolean
         get() = when (provider) {
+            AiProvider.ON_DEVICE -> false
             AiProvider.CLAUDE -> claudeKey.isBlank()
             AiProvider.GEMINI -> geminiKey.isBlank()
         }
