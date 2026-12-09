@@ -1,11 +1,16 @@
 package com.esom.styler
 
+import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.esom.styler.ai.AiException
+import com.esom.styler.ai.FirebaseImageClient
 import com.esom.styler.ai.GeminiImageClient
+import com.esom.styler.auth.AuthException
+import com.esom.styler.auth.EsomUser
+import com.esom.styler.data.AiProvider
 import com.esom.styler.ai.StyleAi
 import com.esom.styler.ai.Stylist
 import com.esom.styler.data.AppSettings
@@ -35,6 +40,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val profile: StateFlow<BodyProfile?> = repo.profile
     val outfits: StateFlow<List<Outfit>> = repo.outfits
     val settings: StateFlow<AppSettings> = settingsStore.settings
+    val user: StateFlow<EsomUser?> = styler.auth.user
+
+    /** First launch: show the welcome / sign-in screen until the user picks something. */
+    private val prefs = app.getSharedPreferences("esom_ui", android.content.Context.MODE_PRIVATE)
+    private val _showWelcome = MutableStateFlow(!prefs.getBoolean("welcome_done", false) && !styler.auth.isSignedIn)
+    val showWelcome: StateFlow<Boolean> = _showWelcome.asStateFlow()
+
+    fun finishWelcome() {
+        prefs.edit().putBoolean("welcome_done", true).apply()
+        _showWelcome.value = false
+    }
+
+    private val _authBusy = MutableStateFlow(false)
+    val authBusy: StateFlow<Boolean> = _authBusy.asStateFlow()
+
+    private fun authAction(block: suspend () -> Unit) {
+        if (_authBusy.value) return
+        viewModelScope.launch {
+            _authBusy.value = true
+            try {
+                block()
+                if (styler.auth.isSignedIn) {
+                    // Signing in switches styling to the ESOM account (Gemini, no key needed).
+                    settingsStore.update { it.copy(provider = AiProvider.ESOM_ACCOUNT) }
+                    finishWelcome()
+                }
+            } catch (e: AuthException) {
+                _message.value = e.message
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = "Sign-in failed: ${e.message}"
+            } finally {
+                _authBusy.value = false
+            }
+        }
+    }
+
+    fun signInWithGoogle(activity: Activity) = authAction { styler.auth.signInWithGoogle(activity) }
+    fun signInWithEmail(email: String, password: String) = authAction { styler.auth.signInWithEmail(email, password) }
+    fun createAccount(email: String, password: String) = authAction {
+        styler.auth.createAccount(email, password)
+        _message.value = "Account created. Check your inbox to verify your email."
+    }
+    fun resetPassword(email: String) = authAction {
+        styler.auth.resetPassword(email)
+        _message.value = "Password reset email sent."
+    }
+    fun signOut() = viewModelScope.launch {
+        styler.auth.signOut()
+        if (settings.value.provider == AiProvider.ESOM_ACCOUNT) settingsStore.update { it.copy(provider = AiProvider.ON_DEVICE) }
+        _message.value = "Signed out. Using the free on-phone mode."
+    }
 
     /** Non-null while the AI is working; the text is shown to the user. */
     private val _busy = MutableStateFlow<String?>(null)
@@ -82,6 +140,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = settings.value
         if (s.activeKeyMissing) {
             _message.value = "Add your ${s.provider.label} API key in Settings first."
+            return
+        }
+        if (s.provider == AiProvider.ESOM_ACCOUNT && !styler.auth.isSignedIn) {
+            _message.value = "Sign in to your ESOM account in Settings first."
             return
         }
         if (_busy.value != null) return
@@ -195,9 +257,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun tryOn(outfit: Outfit) {
         val s = settings.value
         val p = profile.value
+        val viaAccount = styler.auth.isSignedIn && (s.provider == AiProvider.ESOM_ACCOUNT || s.geminiKey.isBlank())
         when {
-            s.geminiKey.isBlank() -> {
-                _message.value = "Try-on needs Gemini's image model, which can't run free on a phone. Add a Gemini key in Settings (Gemini has a free tier)."
+            !viaAccount && s.geminiKey.isBlank() -> {
+                _message.value = "Try-on needs Gemini's image model. Sign in to an ESOM account in Settings (no key needed), or add a Gemini key."
                 return
             }
             p == null -> {
@@ -215,8 +278,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     listOf(ImageUtils.toJpeg(ImageUtils.loadUpright(File(person.photoPath), 1280))) +
                         outfitItems.map { ImageUtils.toJpeg(ImageUtils.loadUpright(File(it.imagePath), 768)) }
                 }
-                val (bytes, mime) = GeminiImageClient(s.geminiKey, s.geminiImageModel)
-                    .generate(StyleAi.tryOnPrompt(outfitItems), images)
+                val prompt = StyleAi.tryOnPrompt(outfitItems)
+                val (bytes, mime) = if (viaAccount) FirebaseImageClient(s.geminiImageModel).generate(prompt, images)
+                else GeminiImageClient(s.geminiKey, s.geminiImageModel).generate(prompt, images)
                 val ext = if ("png" in mime) "png" else "jpg"
                 val file = withContext(Dispatchers.IO) { ImageUtils.saveBytes(bytes, repo.imagesDir, "tryon", ext) }
                 outfit.tryOnImagePath?.let { old -> withContext(Dispatchers.IO) { File(old).delete() } }

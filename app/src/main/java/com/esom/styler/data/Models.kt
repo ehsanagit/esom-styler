@@ -79,6 +79,7 @@ data class SuggestionResult(
 
 enum class AiProvider(val label: String) {
     ON_DEVICE("Free — on this phone (no key, works offline)"),
+    ESOM_ACCOUNT("ESOM account — Gemini, just sign in (no key)"),
     CLAUDE("Claude (Anthropic)"),
     GEMINI("Gemini (Google)"),
 }
@@ -94,6 +95,7 @@ data class AppSettings(
     val activeKeyMissing: Boolean
         get() = when (provider) {
             AiProvider.ON_DEVICE -> false
+            AiProvider.ESOM_ACCOUNT -> false
             AiProvider.CLAUDE -> claudeKey.isBlank()
             AiProvider.GEMINI -> geminiKey.isBlank()
         }

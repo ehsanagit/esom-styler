@@ -35,9 +35,20 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.esom.styler.data.AiProvider
 import com.esom.styler.data.AppSettings
+import com.esom.styler.auth.EsomUser
 
 @Composable
-fun SettingsScreen(current: AppSettings, onSave: (AppSettings) -> Unit) {
+fun SettingsScreen(
+    current: AppSettings,
+    onSave: (AppSettings) -> Unit,
+    user: EsomUser? = null,
+    authBusy: Boolean = false,
+    onGoogle: () -> Unit = {},
+    onEmailSignIn: (String, String) -> Unit = { _, _ -> },
+    onCreateAccount: (String, String) -> Unit = { _, _ -> },
+    onResetPassword: (String) -> Unit = {},
+    onSignOut: () -> Unit = {},
+) {
     var provider by remember(current) { mutableStateOf(current.provider) }
     var claudeKey by remember(current) { mutableStateOf(current.claudeKey) }
     var geminiKey by remember(current) { mutableStateOf(current.geminiKey) }
@@ -51,6 +62,8 @@ fun SettingsScreen(current: AppSettings, onSave: (AppSettings) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+
+        AccountPanel(user, authBusy, onGoogle, onEmailSignIn, onCreateAccount, onResetPassword, onSignOut)
 
         Text("Which AI styles you?", style = MaterialTheme.typography.titleMedium)
         Text(
@@ -66,18 +79,22 @@ fun SettingsScreen(current: AppSettings, onSave: (AppSettings) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = provider == p, onClick = null)
-                Text(p.label, Modifier.padding(start = 8.dp))
+                Text(
+                    p.label + if (p == AiProvider.ESOM_ACCOUNT && user == null) "  (sign in above)" else "",
+                    Modifier.padding(start = 8.dp),
+                )
             }
         }
 
         HorizontalDivider()
+        Text("Your own API keys (advanced)", style = MaterialTheme.typography.titleMedium)
         KeyField(
             "Claude API key", claudeKey, { claudeKey = it },
-            "Get one at console.anthropic.com → API keys. Starts with sk-ant-",
+            "Optional, for the Claude option. Get one at console.anthropic.com → API keys.",
         )
         KeyField(
             "Gemini API key", geminiKey, { geminiKey = it },
-            "Get one at aistudio.google.com → Get API key (has a free tier). Needed for virtual try-on with any option.",
+            "Optional. Get one at aistudio.google.com (has a free tier). Not needed if you're signed in to an ESOM account.",
         )
 
         TextButton(onClick = { showAdvanced = !showAdvanced }) {
@@ -116,7 +133,7 @@ fun SettingsScreen(current: AppSettings, onSave: (AppSettings) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("ESOM Styler 0.2.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        Text("ESOM Styler 0.3.0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
     }
 }
 

@@ -11,3 +11,4 @@ build/
 *.aab
 *.keystore
 *.jks
+!app/keystore/esom-dev.jks

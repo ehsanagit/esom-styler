@@ -59,6 +59,7 @@ interface Stylist {
     companion object {
         fun forSettings(settings: AppSettings): Stylist = when (settings.provider) {
             AiProvider.ON_DEVICE -> OnDeviceStylist()
+            AiProvider.ESOM_ACCOUNT -> StyleAi(FirebaseGeminiClient(settings.geminiModel))
             AiProvider.CLAUDE -> StyleAi(ClaudeClient(settings.claudeKey, settings.claudeModel))
             AiProvider.GEMINI -> StyleAi(GeminiClient(settings.geminiKey, settings.geminiModel))
         }

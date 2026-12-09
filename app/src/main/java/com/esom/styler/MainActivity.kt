@@ -58,6 +58,9 @@ import com.esom.styler.ui.EsomTheme
 import com.esom.styler.ui.MeScreen
 import com.esom.styler.ui.SettingsScreen
 import com.esom.styler.ui.StyleScreen
+import com.esom.styler.ui.WelcomeScreen
+import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
 import java.io.File
 
 private enum class Tab(val label: String, val icon: ImageVector) {
@@ -85,6 +88,10 @@ private fun StylerRoot(vm: MainViewModel = viewModel()) {
     val message by vm.message.collectAsStateWithLifecycle()
     val missing by vm.missingPieces.collectAsStateWithLifecycle()
     val tryOnShown by vm.tryOnShown.collectAsStateWithLifecycle()
+    val user by vm.user.collectAsStateWithLifecycle()
+    val authBusy by vm.authBusy.collectAsStateWithLifecycle()
+    val showWelcome by vm.showWelcome.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as Activity
 
     var tab by rememberSaveable { mutableStateOf(Tab.CLOSET) }
     var cameraMode by rememberSaveable { mutableStateOf<CaptureMode?>(null) }
@@ -162,11 +169,40 @@ private fun StylerRoot(vm: MainViewModel = viewModel()) {
                         onGallery = { openGallery(CaptureMode.BODY) },
                         onDelete = { vm.deleteProfile() },
                     )
-                    Tab.SETTINGS -> SettingsScreen(settings) { new ->
-                        vm.updateSettings { new }
-                        tab = Tab.CLOSET
-                    }
+                    Tab.SETTINGS -> SettingsScreen(
+                        current = settings,
+                        onSave = { new ->
+                            vm.updateSettings { new }
+                            tab = Tab.CLOSET
+                        },
+                        user = user,
+                        authBusy = authBusy,
+                        onGoogle = { vm.signInWithGoogle(activity) },
+                        onEmailSignIn = { e, p -> vm.signInWithEmail(e, p) },
+                        onCreateAccount = { e, p -> vm.createAccount(e, p) },
+                        onResetPassword = { vm.resetPassword(it) },
+                        onSignOut = { vm.signOut() },
+                    )
                 }
+            }
+        }
+    }
+
+    if (showWelcome) {
+        Dialog(
+            onDismissRequest = {},
+            properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false),
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                WelcomeScreen(
+                    busy = authBusy,
+                    onGoogle = { vm.signInWithGoogle(activity) },
+                    onEmailSignIn = { e, p -> vm.signInWithEmail(e, p) },
+                    onCreateAccount = { e, p -> vm.createAccount(e, p) },
+                    onResetPassword = { vm.resetPassword(it) },
+                    onSkip = { vm.finishWelcome() },
+                )
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
